@@ -2,7 +2,7 @@
 #
 # Uso:
 #   scripts\publicar-imagenes.ps1                 # usa las versiones de .env
-#   scripts\publicar-imagenes.ps1 -Version 2.0.3  # cambia backend y frontend
+#   scripts\publicar-imagenes.ps1 -Version 2.0.4  # cambia backend y frontend
 #   scripts\publicar-imagenes.ps1 -SinPush        # solo construye y etiqueta
 #
 # Antes de publicar:
@@ -110,6 +110,13 @@ if (-not $SinPush) {
 
 Write-Host ""
 Write-Host "== Siguiente paso en el servidor ==" -ForegroundColor Cyan
+Write-Host "  # Actualizar solo backend y frontend (no toca MySQL):"
+Write-Host "  docker compose -f docker-compose.server.yml --env-file .env pull digiturno-backend digiturno-frontend"
+Write-Host "  docker compose -f docker-compose.server.yml --env-file .env up -d --no-deps --force-recreate digiturno-backend"
+Write-Host "  # Espere a que backend esté healthy y luego:"
+Write-Host "  docker compose -f docker-compose.server.yml --env-file .env up -d --no-deps --force-recreate digiturno-frontend"
+Write-Host ""
+Write-Host "Para un despliegue completo (primera instalación):"
 Write-Host "  docker compose -f docker-compose.server.yml --env-file .env pull"
 Write-Host "  docker compose -f docker-compose.server.yml --env-file .env up -d"
 Write-Host ""
