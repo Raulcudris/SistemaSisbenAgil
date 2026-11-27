@@ -299,6 +299,12 @@ export interface AtencionDetalle {
   creadoPorUsername?: string | null;
 }
 
+export interface ActualizarPersonaAtencionPayload {
+  tipoDocumento: TipoDocumento;
+  cedula: string;
+  nombreCompleto: string;
+}
+
 export interface AtencionesPage {
   fechaInicio: string;
   fechaFin: string;

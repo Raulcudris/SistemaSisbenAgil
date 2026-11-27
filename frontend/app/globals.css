@@ -34,6 +34,220 @@ input {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Pantalla de sala de espera para TV / Smart TV                       */
+/* Usa vmin para escalar igual en 720p, 1080p y 4K, y 100dvh para      */
+/* ocupar exactamente el área visible sin barras de desplazamiento.    */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .tv-screen {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .tv-safe-x {
+    padding-left: clamp(1.25rem, 5vmin, 8rem);
+    padding-right: clamp(1.25rem, 5vmin, 8rem);
+  }
+
+  .tv-header {
+    padding-top: clamp(0.75rem, 3vmin, 3.5rem);
+    padding-bottom: clamp(0.5rem, 2vmin, 2.5rem);
+  }
+
+  .tv-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: clamp(0.75rem, 2vmin, 3rem);
+    flex: 1 1 0%;
+    min-height: 0;
+    padding-bottom: clamp(0.75rem, 3vmin, 3rem);
+  }
+
+  .tv-card {
+    border-radius: clamp(1.25rem, 3vmin, 4rem);
+    padding: clamp(1rem, 4vmin, 6rem) clamp(1.25rem, 4vmin, 6rem);
+  }
+
+  .tv-logo {
+    height: clamp(2.75rem, 8vmin, 10rem);
+    width: clamp(2.75rem, 8vmin, 10rem);
+  }
+
+  .tv-brand {
+    font-size: clamp(1.5rem, 4vmin, 5rem);
+  }
+
+  .tv-brand-subtitle {
+    font-size: clamp(0.55rem, 1.5vmin, 1.75rem);
+  }
+
+  .tv-clock {
+    font-size: clamp(2rem, 6vmin, 8rem);
+  }
+
+  .tv-clock-date {
+    font-size: clamp(0.75rem, 1.8vmin, 2rem);
+  }
+
+  .tv-code {
+    font-size: clamp(4rem, 14vmin, 18rem);
+    line-height: 0.82;
+  }
+
+  .tv-name {
+    font-size: clamp(1.75rem, 6vmin, 8rem);
+    line-height: 1.05;
+  }
+
+  .tv-window {
+    font-size: clamp(2.5rem, 8vmin, 10rem);
+    line-height: 1;
+  }
+
+  .tv-window-label {
+    font-size: clamp(1.1rem, 3vmin, 3.5rem);
+  }
+
+  .tv-label {
+    font-size: clamp(0.65rem, 1.8vmin, 1.75rem);
+  }
+
+  .tv-meta {
+    font-size: clamp(0.8rem, 2vmin, 2rem);
+  }
+
+  .tv-status {
+    border-radius: clamp(1rem, 2vmin, 2rem);
+    padding: clamp(0.6rem, 2vmin, 2rem) clamp(0.9rem, 2.5vmin, 3rem);
+  }
+
+  .tv-status-icon {
+    height: clamp(2.25rem, 6vmin, 7rem);
+    width: clamp(2.25rem, 6vmin, 7rem);
+  }
+
+  .tv-status-value {
+    font-size: clamp(1.5rem, 5vmin, 5rem);
+  }
+
+  .tv-history-panel {
+    border-radius: clamp(1rem, 2vmin, 2rem);
+    padding: clamp(0.85rem, 2.5vmin, 3rem);
+  }
+
+  .tv-history-item {
+    padding: clamp(0.6rem, 1.8vmin, 2rem) clamp(0.9rem, 2.2vmin, 2.5rem);
+  }
+
+  .tv-history-code {
+    font-size: clamp(1.5rem, 4vmin, 5.5rem);
+  }
+
+  .tv-history-name {
+    font-size: clamp(1rem, 2.8vmin, 3.5rem);
+  }
+
+  .tv-history-window {
+    font-size: clamp(0.9rem, 2.3vmin, 2.25rem);
+  }
+
+  .tv-history-time {
+    font-size: clamp(0.7rem, 1.8vmin, 2rem);
+  }
+
+  .tv-empty-title {
+    font-size: clamp(2rem, 6vmin, 7rem);
+  }
+
+  .tv-empty-text {
+    font-size: clamp(1rem, 2.6vmin, 2.5rem);
+  }
+
+  .tv-footer {
+    padding-top: clamp(0.4rem, 1.2vmin, 1.5rem);
+    padding-bottom: clamp(0.4rem, 1.2vmin, 1.5rem);
+    font-size: clamp(0.65rem, 1.4vmin, 1.75rem);
+  }
+
+  .tv-control-button {
+    font-size: clamp(0.8rem, 1.8vmin, 2rem);
+    padding: clamp(0.4rem, 1.3vmin, 1.5rem) clamp(0.7rem, 2vmin, 2.5rem);
+  }
+
+  .tv-control-icon {
+    padding: clamp(0.45rem, 1.5vmin, 1.5rem);
+  }
+
+  .tv-control-button svg,
+  .tv-control-icon svg {
+    height: clamp(1rem, 2.2vmin, 2.5rem);
+    width: clamp(1rem, 2.2vmin, 2.5rem);
+  }
+
+  .tv-label svg,
+  .tv-meta svg {
+    height: clamp(0.9rem, 2vmin, 2rem);
+    width: clamp(0.9rem, 2vmin, 2rem);
+  }
+
+  .tv-audio-hint {
+    font-size: clamp(0.75rem, 1.8vmin, 1.5rem);
+    padding: clamp(0.5rem, 1.5vmin, 1.25rem) clamp(0.9rem, 2.5vmin, 2rem);
+  }
+
+  .tv-audio-hint svg {
+    height: clamp(1.1rem, 2.6vmin, 2.5rem);
+    width: clamp(1.1rem, 2.6vmin, 2.5rem);
+  }
+
+  /* En pantallas estrechas la vista pasa a una sola columna y el área
+     central se desplaza internamente, sin desbordar la pantalla. */
+  @media (max-width: 900px) {
+    .tv-main {
+      grid-template-columns: minmax(0, 1fr);
+      overflow-y: auto;
+    }
+
+    .tv-aside {
+      min-height: 18rem;
+    }
+  }
+
+  /* TVs de 720p o con barras del navegador: se compacta el encabezado. */
+  @media (max-height: 720px) {
+    .tv-brand-subtitle,
+    .tv-footer {
+      display: none;
+    }
+
+    .tv-header-controls {
+      gap: 0.4rem;
+    }
+
+    .tv-control-button {
+      padding-top: 0.45rem;
+      padding-bottom: 0.45rem;
+      font-size: 0.75rem;
+    }
+
+    .tv-audio-hint {
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
+      font-size: 0.75rem;
+    }
+  }
+
+  /* Navegación con control remoto: foco visible y grande. */
+  .tv-screen button:focus-visible {
+    outline: 3px solid rgba(255, 255, 255, 0.85);
+    outline-offset: 3px;
+  }
+}
+
 /* Ticket térmico POS-80C: área imprimible real de 72 mm */
 @media print {
   @page {

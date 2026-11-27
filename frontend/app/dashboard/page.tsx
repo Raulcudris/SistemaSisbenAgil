@@ -299,7 +299,7 @@ export default function DashboardPage() {
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
             <section className="rounded-3xl bg-white p-6 shadow-kiosk">
               <h2 className="text-xl font-black text-ink">Flujo por hora</h2>
-              <p className="mt-1 text-sm text-muted">Turnos creados y atendidos entre 6:00 y 20:00.</p>
+              <p className="mt-1 text-sm text-muted">Turnos creados y atendidos entre 6:00.a.m y 2:00.pm.</p>
               <GraficoHoras datos={resumen.porHora} />
             </section>
 

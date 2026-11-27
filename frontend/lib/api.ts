@@ -1,5 +1,7 @@
 import type {
+  ActualizarPersonaAtencionPayload,
   ApiErrorBody,
+  AtencionDetalle,
   AtencionesPage,
   DashboardResumen,
   KioscoCola,
@@ -344,6 +346,17 @@ export const api = {
       token,
     );
   },
+
+  adminActualizarPersonaAtencion: (
+    token: string,
+    turnoId: number,
+    data: ActualizarPersonaAtencionPayload,
+  ) =>
+    request<AtencionDetalle>(
+      `/admin/reportes/atenciones/${turnoId}/persona`,
+      { method: 'PATCH', body: JSON.stringify(data) },
+      token,
+    ),
 
   /* ---- Ventanilla ---- */
 

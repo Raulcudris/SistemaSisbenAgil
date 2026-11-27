@@ -7,6 +7,7 @@ import {
   Expand,
   Monitor,
   RotateCcw,
+  Sun,
   Users,
   Volume2,
   VolumeX,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api, mensajeError } from '@/lib/api';
 import type { TvLlamado, TvResumen } from '@/lib/types';
+import { useKeepAwake } from '@/lib/use-keep-awake';
 
 // Se consulta con frecuencia para que todas las TV detecten el llamado antes
 // de la hora programada de audio y puedan reproducirlo sincronizadas.
@@ -44,21 +46,26 @@ const ESTILO_PRIORIDAD: Record<
 };
 
 function hora(date: Date): string {
-  return date.toLocaleTimeString('es-CO', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true,
-  });
+  return date
+    .toLocaleTimeString('es-CO', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    })
+    .replace(/\s?([ap])\.\s?m\./i, (_texto, periodo: string) =>
+      ` ${periodo.toLowerCase()}.m.`,
+    );
 }
 
 function fechaLarga(date: Date): string {
-  return date.toLocaleDateString('es-CO', {
+  const texto = date.toLocaleDateString('es-CO', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function clave(t: TvLlamado): string {
@@ -196,6 +203,15 @@ export default function TvPage() {
   const anunciandoRef = useRef(false);
   const desfaseServidorRef = useRef(0);
   const generacionAnunciosRef = useRef(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const {
+    soportado: wakeSoportado,
+    activo: pantallaActiva,
+    respaldo: pantallaRespaldo,
+    error: wakeError,
+    solicitar: activarPantalla,
+  } = useKeepAwake(videoRef);
 
   // El sonido queda activo por defecto y recuerda la preferencia del operador.
   useEffect(() => {
@@ -587,10 +603,24 @@ export default function TvPage() {
   const anteriores = resumen?.llamados.slice(1) ?? [];
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-white">
-      <header className="flex flex-wrap items-center justify-between gap-5 px-6 py-4 md:px-10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg shadow-black/40 ring-1 ring-white/20">
+    <div className="tv-screen flex select-none flex-col bg-slate-950 text-white">
+      <video
+        ref={videoRef}
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden
+        tabIndex={-1}
+        className="pointer-events-none fixed bottom-0 right-0 h-px w-px opacity-[0.01]"
+      >
+        <source src="/tv/keep-awake.webm" type="video/webm" />
+        <source src="/tv/keep-awake.mp4" type="video/mp4" />
+      </video>
+
+      <header className="tv-header tv-safe-x flex shrink-0 flex-wrap items-center justify-between gap-3 md:gap-5">
+        <div className="flex min-w-0 items-center gap-3 md:gap-4">
+          <span className="tv-logo flex shrink-0 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg shadow-black/40 ring-1 ring-white/20">
             <Image
               src="/logos/digiturnos-icon.svg"
               alt=""
@@ -602,28 +632,28 @@ export default function TvPage() {
               className="h-full w-full object-contain"
             />
           </span>
-          <div>
-            <p className="text-3xl font-black leading-none tracking-tight md:text-4xl 2xl:text-5xl">
+          <div className="min-w-0">
+            <p className="tv-brand font-black leading-none tracking-tight">
               Sisbén<span className="text-brand">Ágil</span>
             </p>
-            <p className="mt-1 text-xs font-bold uppercase tracking-[0.32em] text-white/50 md:text-sm">
+            <p className="tv-brand-subtitle mt-1 font-bold uppercase tracking-[0.32em] text-white/50">
               Turnos SISBÉN
             </p>
           </div>
         </div>
 
         <div className="order-3 w-full text-center sm:order-none sm:w-auto sm:text-right">
-          <p className="font-mono text-5xl font-black leading-none tabular-nums md:text-6xl 2xl:text-7xl">
+          <p className="tv-clock font-mono font-black leading-none tabular-nums">
             {ahora ? hora(ahora) : '--:--:--'}
           </p>
-          <p className="mt-1 text-sm font-semibold capitalize text-white/50 md:text-base 2xl:text-lg">
+          <p className="tv-clock-date mt-1 font-semibold text-white/50">
             {ahora ? fechaLarga(ahora) : ''}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="tv-header-controls flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold md:text-base ${
+            className={`tv-control-button inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold ${
               !soportado
                 ? 'bg-rose-500/15 text-rose-300'
                 : !vozActiva
@@ -633,7 +663,7 @@ export default function TvPage() {
                     : 'bg-amber-500/15 text-amber-300'
             }`}
           >
-            <Volume2 className="h-4 w-4" aria-hidden />
+            <Volume2 aria-hidden />
             {!soportado
               ? 'Sin voz'
               : !vozActiva
@@ -644,26 +674,56 @@ export default function TvPage() {
           </span>
           <button
             type="button"
+            onClick={() => void activarPantalla()}
+            className={`tv-control-icon inline-flex items-center justify-center rounded-full border transition ${
+              pantallaActiva
+                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-400'
+                : pantallaRespaldo
+                  ? 'border-amber-400/30 bg-amber-500/15 text-amber-300'
+                  : 'border-white/15 bg-white/5 text-white/50 hover:bg-white/10'
+            }`}
+            aria-label={
+              pantallaActiva
+                ? 'Pantalla activa'
+                : pantallaRespaldo
+                  ? 'Protección de pantalla con respaldo'
+                  : 'Activar protección de pantalla'
+            }
+            title={
+              wakeError ??
+              (pantallaActiva
+                ? 'La TV no se apagará mientras esta vista esté abierta'
+                : pantallaRespaldo
+                  ? 'Protección activa mediante video de respaldo'
+                  : wakeSoportado
+                    ? 'Presione para mantener la pantalla activa'
+                    : 'Este navegador no soporta la protección; configure la TV para evitar el apagado automático')
+            }
+          >
+            <Sun aria-hidden />
+          </button>
+          <button
+            type="button"
             onClick={repetir}
             disabled={!ultimo}
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold text-white/80 transition hover:bg-white/10 disabled:opacity-40 md:text-base"
+            className="tv-control-button inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/5 font-bold text-white/80 transition hover:bg-white/10 disabled:opacity-40"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden />
+            <RotateCcw aria-hidden />
             Repetir
           </button>
           <button
             type="button"
             onClick={vozActiva ? silenciar : () => encenderVoz(true)}
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold text-white/80 transition hover:bg-white/10 md:text-base"
+            className="tv-control-button inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/5 font-bold text-white/80 transition hover:bg-white/10"
           >
             {vozActiva ? (
               <>
-                <VolumeX className="h-4 w-4" aria-hidden />
+                <VolumeX aria-hidden />
                 Silenciar
               </>
             ) : (
               <>
-                <Volume2 className="h-4 w-4" aria-hidden />
+                <Volume2 aria-hidden />
                 Activar voz
               </>
             )}
@@ -671,156 +731,161 @@ export default function TvPage() {
           <button
             type="button"
             onClick={pantallaCompleta}
-            className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 p-2.5 text-white/80 transition hover:bg-white/10"
+            className="tv-control-icon inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/80 transition hover:bg-white/10"
             aria-label="Pantalla completa"
           >
-            <Expand className="h-4 w-4" aria-hidden />
+            <Expand aria-hidden />
           </button>
         </div>
       </header>
 
       {vozActiva && !audioListo && (
-        <div className="mx-auto mb-3 w-full max-w-5xl px-6">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[clamp(2.5rem,6vmin,4rem)] z-50 flex justify-center px-3">
           {soportado ? (
             <button
               type="button"
               onClick={desbloquearAudio}
-              className="flex w-full items-center justify-center gap-3 rounded-2xl bg-amber-400/90 px-5 py-3 text-sm font-black text-slate-950 shadow-lg transition hover:bg-amber-300 md:text-base"
+              className="tv-audio-hint pointer-events-auto inline-flex max-w-[92vw] items-center justify-center gap-2 rounded-2xl bg-amber-400/95 text-center font-black text-slate-950 shadow-2xl ring-1 ring-black/20 transition hover:bg-amber-300"
             >
-              <Volume2 className="h-5 w-5" aria-hidden />
-              Toque la pantalla para habilitar el sonido (solo una vez)
+              <Volume2 className="shrink-0" aria-hidden />
+              Presione OK para habilitar el sonido
             </button>
           ) : (
-            <p className="rounded-2xl bg-rose-500/10 px-5 py-3 text-center text-sm font-bold text-rose-300">
-              Este navegador no soporta la voz. Use Chrome o Edge para escuchar los llamados.
+            <p className="tv-audio-hint pointer-events-auto max-w-[92vw] rounded-2xl bg-rose-600/95 text-center font-bold text-white shadow-2xl">
+              Este navegador no soporta la voz. Use Chrome o Edge.
             </p>
           )}
         </div>
       )}
 
       {!vozActiva && soportado && (
-        <div className="mx-auto mb-3 w-full max-w-5xl px-6">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[clamp(2.5rem,6vmin,4rem)] z-50 flex justify-center px-3">
           <button
             type="button"
             onClick={() => encenderVoz(true)}
-            className="flex w-full items-center justify-center gap-3 rounded-2xl bg-white/5 px-5 py-3 text-sm font-bold text-white/60 transition hover:bg-white/10"
+            className="tv-audio-hint pointer-events-auto inline-flex max-w-[92vw] items-center justify-center gap-2 rounded-2xl bg-slate-800/95 text-center font-bold text-white/80 shadow-2xl ring-1 ring-white/15 transition hover:bg-slate-700"
           >
-            <Volume2 className="h-5 w-5" aria-hidden />
-            Sonido silenciado · Toque para activarlo
+            <Volume2 className="shrink-0" aria-hidden />
+            Sonido silenciado · Presione OK para activarlo
           </button>
         </div>
       )}
 
-      <main className="mx-auto mt-2 grid w-full max-w-[1700px] flex-1 gap-6 px-6 pb-8 md:px-10 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="relative flex min-h-[420px] flex-col justify-center overflow-hidden rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 px-8 py-6 shadow-2xl md:px-10 md:py-7 2xl:px-12 2xl:py-8">
+      <main className="tv-main tv-safe-x mx-auto w-full max-w-[3200px]">
+        <section className="tv-card relative flex min-h-0 flex-col justify-center overflow-hidden border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 shadow-2xl">
           <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-brand via-amber-400 to-brand" />
 
           {ultimo ? (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-black uppercase tracking-[0.25em] text-white/70 md:text-base">
-                  <BellRing className="h-5 w-5" aria-hidden />
+                <span className="tv-label inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-4 py-2 font-black uppercase tracking-[0.25em] text-white/70">
+                  <BellRing aria-hidden />
                   Último llamado
                 </span>
                 <span
-                  className={`rounded-full px-4 py-2 text-sm font-black uppercase tracking-wide md:text-base ${estilo(ultimo.prioridad).badge}`}
+                  className={`tv-label whitespace-nowrap rounded-full px-4 py-2 font-black uppercase tracking-wide ${estilo(ultimo.prioridad).badge}`}
                 >
                   {ultimo.prioridadEtiqueta}
                 </span>
               </div>
 
-              <p className="mt-6 whitespace-nowrap text-[clamp(5rem,12vw,12rem)] font-black leading-[0.82] tracking-tighter">
+              <p className="tv-code mt-[clamp(0.5rem,2vmin,1.5rem)] whitespace-nowrap font-black tracking-tighter">
                 {ultimo.codigo}
               </p>
 
-              <p className="mt-5 text-sm font-black uppercase tracking-[0.22em] text-white/40 md:text-base 2xl:text-lg">
+              <p className="tv-label mt-[clamp(0.75rem,2.5vmin,1.5rem)] font-black uppercase tracking-[0.22em] text-white/40">
                 Nombre y apellido
               </p>
-              <p className="mt-1 break-words text-4xl font-black leading-tight text-white md:text-5xl 2xl:text-7xl">
+              <p className="tv-name mt-1 break-words font-black text-white">
                 {ultimo.nombrePersona ?? 'Sin identificación'}
               </p>
 
-              <p className="mt-5 text-3xl font-bold text-white/60 md:text-4xl 2xl:text-5xl">Pase a</p>
-              <p className="text-5xl font-black text-white md:text-6xl 2xl:text-8xl">{ultimo.ventanilla}</p>
+              <p className="tv-window-label mt-[clamp(0.5rem,2vmin,1.5rem)] font-bold text-white/60">
+                Pase a
+              </p>
+              <p className="tv-window font-black text-white">{ultimo.ventanilla}</p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-base font-semibold text-white/50 md:text-lg 2xl:text-xl">
+              <div className="tv-meta mt-[clamp(0.5rem,2vmin,1.5rem)] flex flex-wrap items-center gap-x-6 gap-y-2 font-semibold text-white/50">
                 <span>Llamado a las {hora(new Date(ultimo.fechaLlamado))}</span>
                 {ultimo.llamados > 1 && <span>{ultimo.llamados} llamados</span>}
               </div>
             </>
           ) : (
             <div className="text-center">
-              <Monitor className="mx-auto h-24 w-24 text-white/20" aria-hidden />
-              <p className="mt-6 text-5xl font-black md:text-6xl">Esperando llamados</p>
-              <p className="mt-3 text-xl text-white/50 md:text-2xl">
+              <Monitor
+                className="mx-auto h-[clamp(3rem,14vmin,7rem)] w-[clamp(3rem,14vmin,7rem)] text-white/20"
+                aria-hidden
+              />
+              <p className="tv-empty-title mt-6 font-black">Esperando llamados</p>
+              <p className="tv-empty-text mt-3 text-white/50">
                 Los turnos aparecerán automáticamente en esta pantalla.
               </p>
             </div>
           )}
         </section>
 
-        <aside className="flex min-h-0 flex-col gap-4">
-          <div className="flex items-center justify-between rounded-3xl border border-white/10 bg-white/5 px-5 py-4 2xl:px-6 2xl:py-5">
+        <aside className="tv-aside flex min-h-0 flex-col gap-[clamp(0.5rem,1.5vmin,1rem)]">
+          <div className="tv-status flex items-center justify-between border border-white/10 bg-white/5">
             <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 2xl:h-14 2xl:w-14">
-                <Users className="h-6 w-6 2xl:h-7 2xl:w-7" aria-hidden />
+              <span className="tv-status-icon flex items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+                <Users className="h-[55%] w-[55%]" aria-hidden />
               </span>
               <div>
-                <p className="text-sm font-bold uppercase tracking-wide text-white/50 2xl:text-base">En espera</p>
-                <p className="text-3xl font-black md:text-4xl 2xl:text-5xl">{resumen?.enEspera ?? 0}</p>
+                <p className="tv-label font-bold uppercase tracking-wide text-white/50">En espera</p>
+                <p className="tv-status-value font-black">{resumen?.enEspera ?? 0}</p>
               </div>
             </div>
             <div className="text-right">
-              <p className="text-sm font-bold uppercase tracking-wide text-white/50 2xl:text-base">Conexión</p>
+              <p className="tv-label font-bold uppercase tracking-wide text-white/50">Conexión</p>
               <span
-                className={`inline-flex items-center gap-1 text-base font-bold 2xl:text-lg ${
+                className={`tv-meta inline-flex items-center gap-1 font-bold ${
                   error ? 'text-rose-400' : 'text-emerald-400'
                 }`}
               >
                 {error ? (
-                  <WifiOff className="h-5 w-5" aria-hidden />
+                  <WifiOff aria-hidden />
                 ) : (
-                  <Wifi className="h-5 w-5" aria-hidden />
+                  <Wifi aria-hidden />
                 )}
                 {error ? 'Sin conexión' : 'En línea'}
               </span>
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col rounded-3xl border border-white/10 bg-white/5 p-5 2xl:p-6">
-            <h2 className="text-base font-black uppercase tracking-[0.2em] text-white/50 md:text-lg 2xl:text-xl">
+          <div className="tv-history-panel flex min-h-0 flex-1 flex-col border border-white/10 bg-white/5">
+            <h2 className="tv-label font-black uppercase tracking-[0.2em] text-white/50">
               Llamados anteriores
             </h2>
-            <div className="mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 2xl:space-y-4">
+            <div className="mt-[clamp(0.5rem,1.5vmin,1rem)] min-h-0 flex-1 space-y-[clamp(0.4rem,1.2vmin,0.75rem)] overflow-y-auto pr-1">
               {anteriores.map((turno) => (
                 <div
                   key={clave(turno)}
-                  className="flex items-center justify-between gap-4 rounded-2xl bg-slate-900/80 px-5 py-4 ring-1 ring-white/5"
+                  className="tv-history-item flex items-center justify-between gap-4 rounded-2xl bg-slate-900/80 ring-1 ring-white/5"
                 >
-                  <div className="flex min-w-0 items-center gap-4">
+                  <div className="flex min-w-0 items-center gap-3 md:gap-4">
                     <span
-                      className={`h-12 w-1.5 shrink-0 rounded-full ${estilo(turno.prioridad).barra}`}
+                      className={`h-[clamp(2rem,5vmin,3rem)] w-1.5 shrink-0 rounded-full ${estilo(turno.prioridad).barra}`}
                       aria-hidden
                     />
                     <div className="min-w-0">
-                      <p className="font-mono text-3xl font-black leading-none md:text-4xl 2xl:text-5xl">
+                      <p className="tv-history-code font-mono font-black leading-none">
                         {turno.codigo}
                       </p>
-                      <p className="mt-1 break-words text-xl font-bold leading-snug text-white/90 md:text-2xl 2xl:text-3xl">
+                      <p className="tv-history-name mt-1 break-words font-bold leading-snug text-white/90">
                         {turno.nombrePersona ?? 'Sin identificación'}
                       </p>
-                      <p className="mt-1 text-lg font-semibold text-white/65 md:text-xl 2xl:text-2xl">
+                      <p className="tv-history-window mt-1 font-semibold text-white/65">
                         {turno.ventanilla}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-sm font-bold text-white/40 md:text-base 2xl:text-lg">
+                  <span className="tv-history-time shrink-0 font-bold text-white/40">
                     {hora(new Date(turno.fechaLlamado))}
                   </span>
                 </div>
               ))}
               {anteriores.length === 0 && (
-                <p className="py-8 text-center text-base font-semibold text-white/40 2xl:text-lg">
+                <p className="tv-meta py-8 text-center font-semibold text-white/40">
                   Aún no hay otros llamados.
                 </p>
               )}
@@ -828,15 +893,20 @@ export default function TvPage() {
           </div>
 
           {error && (
-            <p className="rounded-2xl bg-rose-500/10 px-4 py-3 text-base font-semibold text-rose-300">
+            <p className="tv-meta rounded-2xl bg-rose-500/10 px-4 py-3 font-semibold text-rose-300">
               {error}
             </p>
           )}
         </aside>
       </main>
 
-      <footer className="border-t border-white/10 px-6 py-4 text-center text-sm font-semibold text-white/40 md:px-10 md:text-base">
-        SisbénÁgil · Pantalla de sala de espera · Actualización automática
+      <footer className="tv-footer tv-safe-x shrink-0 border-t border-white/10 text-center font-semibold text-white/40">
+        SisbénÁgil · Pantalla de sala de espera ·{' '}
+        {pantallaActiva
+          ? 'Pantalla activa'
+          : pantallaRespaldo
+            ? 'Pantalla activa (respaldo)'
+            : 'Actualización automática'}
       </footer>
     </div>
   );

@@ -4,18 +4,26 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CalendarDays,
+  Check,
   ClipboardList,
   Download,
   Monitor,
+  Pencil,
   RefreshCw,
   Search,
   Timer,
+  X,
 } from 'lucide-react';
 import { api, ApiError, mensajeError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { ROLES_ADMIN } from '@/lib/roles';
 import { useAuthGuard } from '@/lib/use-auth-guard';
-import type { AtencionDetalle, AtencionesPage, VentanillaAdmin } from '@/lib/types';
+import type {
+  AtencionDetalle,
+  AtencionesPage,
+  TipoDocumento,
+  VentanillaAdmin,
+} from '@/lib/types';
 import { Loading } from '@/components/Loading';
 import { StaffShell } from '@/components/StaffShell';
 import { StatCard } from '@/components/StatCard';
@@ -31,6 +39,15 @@ const TIPO_ESTILO: Record<string, string> = {
   GN: 'bg-slate-800 text-white',
   JR: 'bg-amber-500 text-white',
 };
+
+const TIPOS_DOCUMENTO: { valor: TipoDocumento; etiqueta: string }[] = [
+  { valor: 'CC', etiqueta: 'Cédula de ciudadanía' },
+  { valor: 'TI', etiqueta: 'Tarjeta de identidad' },
+  { valor: 'RC', etiqueta: 'Registro civil' },
+  { valor: 'CE', etiqueta: 'Cédula de extranjería' },
+  { valor: 'PA', etiqueta: 'Pasaporte' },
+  { valor: 'PEP', etiqueta: 'Permiso Especial de Permanencia' },
+];
 
 function fechaLocal(date = new Date()): string {
   const year = date.getFullYear();
@@ -104,6 +121,14 @@ export default function AtencionesRealizadasPage() {
   const [exportando, setExportando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [formEdicion, setFormEdicion] = useState({
+    tipoDocumento: 'CC' as TipoDocumento,
+    cedula: '',
+    nombreCompleto: '',
+  });
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState<string | null>(null);
   const solicitud = useRef(0);
 
   const manejarError = useCallback(
@@ -208,6 +233,89 @@ export default function AtencionesRealizadasPage() {
     setFechaFin(hoy);
     setPagina(0);
     setMensaje(null);
+  };
+
+  const iniciarEdicion = (atencion: AtencionDetalle) => {
+    setEditandoId(atencion.turnoId);
+    setFormEdicion({
+      tipoDocumento: (atencion.tipoDocumento as TipoDocumento | null) ?? 'CC',
+      cedula: atencion.cedula ?? '',
+      nombreCompleto: atencion.nombrePersona ?? '',
+    });
+    setErrorEdicion(null);
+    setError(null);
+    setMensaje(null);
+  };
+
+  const cancelarEdicion = () => {
+    if (guardandoEdicion) {
+      return;
+    }
+    setEditandoId(null);
+    setErrorEdicion(null);
+  };
+
+  const guardarEdicion = async (turnoId: number) => {
+    if (!token || guardandoEdicion) {
+      return;
+    }
+    const cedula = formEdicion.cedula.replace(/[^0-9A-Za-z]/g, '');
+    const nombreCompleto = formEdicion.nombreCompleto.trim();
+    if (!cedula || !nombreCompleto) {
+      setErrorEdicion('La cédula y el nombre son obligatorios.');
+      return;
+    }
+
+    setGuardandoEdicion(true);
+    setErrorEdicion(null);
+    setError(null);
+    setMensaje(null);
+    try {
+      const actualizada = await api.adminActualizarPersonaAtencion(token, turnoId, {
+        tipoDocumento: formEdicion.tipoDocumento,
+        cedula,
+        nombreCompleto,
+      });
+      setDatos((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        return {
+          ...prev,
+          items: prev.items.map((item) => {
+            const mismaPersona =
+              actualizada.personaId != null &&
+              item.personaId === actualizada.personaId;
+            if (item.turnoId !== turnoId && !mismaPersona) {
+              return item;
+            }
+            return {
+              ...item,
+              personaId: actualizada.personaId,
+              cedula: actualizada.cedula,
+              tipoDocumento: actualizada.tipoDocumento,
+              tipoDocumentoEtiqueta: actualizada.tipoDocumentoEtiqueta,
+              nombrePersona: actualizada.nombrePersona,
+              telefono: actualizada.telefono,
+            };
+          }),
+        };
+      });
+      setEditandoId(null);
+      setMensaje(
+        `Se actualizaron los datos de ${
+          actualizada.nombrePersona ?? 'la persona atendida'
+        }.`,
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        manejarError(e);
+        return;
+      }
+      setErrorEdicion(mensajeError(e));
+    } finally {
+      setGuardandoEdicion(false);
+    }
   };
 
   const rangosRapidos = [
@@ -494,6 +602,7 @@ export default function AtencionesRealizadasPage() {
                 <h2 className="text-xl font-black text-ink">Detalle de atenciones</h2>
                 <p className="mt-1 text-sm text-muted">
                   Personas atendidas, ventanilla, funcionario y tiempos de atención.
+                  Use el lápiz para corregir la cédula, el tipo de documento o el nombre.
                 </p>
               </div>
               <p className="rounded-full bg-canvas px-4 py-2 text-sm font-bold text-muted">
@@ -541,16 +650,103 @@ export default function AtencionesRealizadasPage() {
                           )}
                         </td>
                         <td className="py-3 pr-4">
-                          <p className="font-bold text-ink">
-                            {atencion.nombrePersona ?? 'Sin persona registrada'}
-                          </p>
-                          <p className="text-xs font-semibold text-muted">
-                            {documento || 'Sin documento'}
-                          </p>
-                          {atencion.telefono && (
-                            <p className="text-xs font-semibold text-muted">
-                              Tel. {atencion.telefono}
-                            </p>
+                          {editandoId === atencion.turnoId ? (
+                            <div className="w-64 space-y-2">
+                              <select
+                                value={formEdicion.tipoDocumento}
+                                onChange={(event) =>
+                                  setFormEdicion((actual) => ({
+                                    ...actual,
+                                    tipoDocumento: event.target.value as TipoDocumento,
+                                  }))
+                                }
+                                className="w-full rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-ink outline-none focus:border-brand"
+                              >
+                                {TIPOS_DOCUMENTO.map((tipo) => (
+                                  <option key={tipo.valor} value={tipo.valor}>
+                                    {tipo.etiqueta}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={formEdicion.cedula}
+                                onChange={(event) =>
+                                  setFormEdicion((actual) => ({
+                                    ...actual,
+                                    cedula: event.target.value,
+                                  }))
+                                }
+                                placeholder="Número de cédula"
+                                maxLength={30}
+                                className="w-full rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-ink outline-none focus:border-brand"
+                              />
+                              <input
+                                type="text"
+                                value={formEdicion.nombreCompleto}
+                                onChange={(event) =>
+                                  setFormEdicion((actual) => ({
+                                    ...actual,
+                                    nombreCompleto: event.target.value,
+                                  }))
+                                }
+                                placeholder="Nombre completo"
+                                maxLength={200}
+                                className="w-full rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-ink outline-none focus:border-brand"
+                              />
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => guardarEdicion(atencion.turnoId)}
+                                  disabled={guardandoEdicion}
+                                  className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-xs font-bold text-white transition hover:bg-brand-dark disabled:opacity-60"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden />
+                                  {guardandoEdicion ? 'Guardando…' : 'Guardar'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={cancelarEdicion}
+                                  disabled={guardandoEdicion}
+                                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-muted transition hover:border-brand hover:text-brand disabled:opacity-60"
+                                >
+                                  <X className="h-3.5 w-3.5" aria-hidden />
+                                  Cancelar
+                                </button>
+                              </div>
+                              {errorEdicion && (
+                                <p className="text-xs font-semibold text-brand">
+                                  {errorEdicion}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold text-ink">
+                                  {atencion.nombrePersona ?? 'Sin persona registrada'}
+                                </p>
+                                <p className="text-xs font-semibold text-muted">
+                                  {documento || 'Sin documento'}
+                                </p>
+                                {atencion.telefono && (
+                                  <p className="text-xs font-semibold text-muted">
+                                    Tel. {atencion.telefono}
+                                  </p>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => iniciarEdicion(atencion)}
+                                title="Editar cédula, tipo de documento y nombre"
+                                aria-label={`Editar datos de ${
+                                  atencion.nombrePersona ?? 'la persona'
+                                }`}
+                                className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-muted transition hover:border-brand hover:text-brand"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                              </button>
+                            </div>
                           )}
                         </td>
                         <td className="py-3 pr-4">
